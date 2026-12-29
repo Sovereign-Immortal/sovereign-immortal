@@ -1,321 +1,73 @@
-<div align="center">
+## Anurag Shre
 
-<a href="https://anuragshre.vercel.app/">
-  <img src="./assets/sovereign-banner.png" alt="The Sovereign's Library" width="100%">
-</a>
+I work on systems for local LLM inference in Rust: agent runtimes, retrieval, and model execution under tight memory limits. I'm a Software Development Engineer at Geobucket Solutions.
 
-<br><br>
+Most of this work starts from a fixed hardware budget: a laptop with an RTX 3050 and 4 GB of VRAM. I care about where memory goes, what can run on the CPU instead, and how a system behaves when a model fails.
 
-<a href="https://anuragshre.vercel.app/">
-  <img src="https://anuragshre.vercel.app/anurag.jpg" alt="Anurag Shre" width="132" height="132" style="border-radius:50%;border:2px solid #c9a227;">
-</a>
+### Nyxia: local-first agent runtime (private)
 
-<br>
+Nyxia is an agent runtime I wrote in Rust, about 15K lines, that runs its models on my own machine. It answers questions from a local knowledge base and carries out multi-step tasks using file, shell, browser, PDF, and MCP tools. The same core serves a terminal REPL, one-shot CLI goals, and an Axum server with streamed responses.
 
-<h1>Anurag Shre</h1>
-
-<p>
-  <code>RANK 3 PEAK</code>
-  &nbsp;·&nbsp;
-  <code>RULE</code>
-  &nbsp;·&nbsp;
-  <code>REFINEMENT</code>
-  &nbsp;·&nbsp;
-  <code>RESTRICTION</code>
-  &nbsp;·&nbsp;
-  <code>SOUL</code>
-</p>
-
-<p>
-  <i>Clan Elder · Co-Founder of NOIR'S ANVIL</i><br>
-  <i>White Silver Primeval Essence</i>
-</p>
-
-<br>
-
-<p>
-  I notice the small things that could become something bigger.<br>
-  A line of code. A design choice. A habit on a team.<br>
-  Those quiet shifts often move the whole system.
-</p>
-
-<p>
-  I like building things that feel like they have a story.<br>
-  Easy to read on the surface, honest underneath.<br>
-  I borrow mental models from biology, psychology, and physics when it helps.
-</p>
-
-<br>
-
-<p>
-  <a href="https://anuragshre.vercel.app/"><img src="https://img.shields.io/badge/Portfolio-The_Sovereign's_Library-06070a?style=for-the-badge&labelColor=0e0f12&color=c9a227&logo=vercel&logoColor=e4c56a" alt="Portfolio" /></a>
-  <a href="https://www.linkedin.com/in/anuragshre/"><img src="https://img.shields.io/badge/LinkedIn-anuragshre-06070a?style=for-the-badge&labelColor=0e0f12&color=c9a227&logo=linkedin&logoColor=e4c56a" alt="LinkedIn" /></a>
-  <a href="https://www.youtube.com/@Anurag_Shre"><img src="https://img.shields.io/badge/YouTube-Chronicles-06070a?style=for-the-badge&labelColor=0e0f12&color=FF0000&logo=youtube&logoColor=white" alt="YouTube" /></a>
-  <a href="https://sovereign-immortal-demon.itch.io/"><img src="https://img.shields.io/badge/Itch.io-Mortal_Realms-06070a?style=for-the-badge&labelColor=0e0f12&color=FA5C5C&logo=itch.io&logoColor=white" alt="Itch" /></a>
-  <a href="mailto:anuragshre2005@gmail.com"><img src="https://img.shields.io/badge/Email-anuragshre2005-06070a?style=for-the-badge&labelColor=0e0f12&color=c9a227&logo=gmail&logoColor=e4c56a" alt="Email" /></a>
-</p>
-
-<br>
-
-<img src="./assets/divider.svg" width="80%" alt="">
-
-<br>
-
-```text
-while True:
-    walk_upstream()
+```mermaid
+flowchart LR
+    UI["CLI / Axum server"] --> Core["Agent core (Rust, Tokio)"]
+    Core --> Mem["Retrieval (CPU)"]
+    Mem --> DB[("SQLite: graph, FTS5, embeddings")]
+    MD["Markdown memory"] -->|"indexed into"| DB
+    Core -->|"HTTP, SSE"| LLM["llama-server (GPU, 4 GB)"]
+    Core --> Gate["Permission gate"]
+    Gate --> Tools["Files, shell, browser, MCP"]
 ```
 
-<p>
-  <i>Perseverance is what is left when everything else falls away.</i>
-</p>
+**Inference within 4 GB**
 
-<p>
-  <small>
-    Keep walking against the current.<br>
-    There is no map, no clock, and no promised reward.<br>
-    Just the next step.
-  </small>
-</p>
-
-<br>
-
-<img src="./assets/divider.svg" width="80%" alt="">
-
-<br>
-
-## Who I Am
-
-<p>
-  <small>A little about me, where I study, and the places I work with.</small>
-</p>
-
-<br>
-
-<img src="./assets/cards/base-cards.svg" alt="Identity and Sects" width="920">
-
-<br><br>
-
-### What I Carry
-
-<p>
-  <small>
-    Six Gu sit in the aperture.<br>
-    <b>Chaotic Planning</b> is my vital Gu. The others keep me honest on the path.
-  </small>
-</p>
-
-<br>
-
-<img src="./assets/cards/gu-board.png" alt="Core Gu Worms, Chaotic Planning is Vital" width="900">
-
-<br>
-
-<img src="./assets/divider.svg" width="80%" alt="">
-
-<br>
-
-## Where I've Been
-
-<p>
-  <small>
-    Internships, founding work, and training, laid out like a hand of cards.<br>
-    The portfolio has the longer story behind each one if you want it.
-  </small>
-</p>
+- Qwen3.5-4B in Q4_K_M runs in a separate `llama-server` process bound to localhost, so the model can be swapped without touching the runtime.
+- The text profile uses flash attention, a Q8_0 KV cache, and a single slot to hold 16K context.
+- A second profile loads the vision projector and drops to 4K context, with a more compact prompt to match.
+- Reasoning mode is off by default. It can be requested, and the critic turns it on after a failed or aborted run.
 
-<br>
+**Retrieval and memory**
 
-<img src="./assets/cards/trials-board.svg" alt="Experience and education" width="920">
+- Markdown files are the source of truth. SQLite holds a derived index of chunks, links, tags, and embeddings.
+- Embeddings come from MiniLM-L6 on the CPU, which leaves all VRAM for the language model.
+- The ranking score is 55% cosine similarity, 30% FTS5 BM25, and 15% recall frequency and memory tier. If that returns nothing, retrieval falls back to cosine similarity alone.
+- Documents are split on headings, and sections longer than 1,800 characters are chunked further. For long PDFs only the opening pages and outline are indexed, and dedicated tools read the rest on demand.
 
-<br>
+**Execution loop**
 
-<img src="./assets/divider.svg" width="80%" alt="">
+- **Act:** up to 8 tool steps per attempt, and most tool output is truncated to 1,500 characters to protect the context window.
+- **Assess:** deterministic checks plus a structured verdict from a model critic.
+- **Adapt:** each run is logged, partial and failed runs produce a reusable rule, and the loop retries up to 5 times with the failure in context.
+- A small compiler turns Markdown skills and playbooks into rules, tool recipes, and checks, each citing its source.
+- An offline mode synthesizes stored notes in stages. Its output enters memory only after I review it.
 
-<br>
+**Control**
 
-## What I've Built
+- Shell, file writes, web access, and MCP tools require approval and a stated hypothesis before they run.
+- A loop breaker stops a run when a tool call is more than 0.92 similar to either of the previous two.
+- MCP servers connect over stdio or streamable HTTP. Guest sessions get no memory or tools.
 
-<p>
-  <small>
-    Work that is meant to actually run.<br>
-    Systems, desktop tools, games, and a few smaller experiments.<br>
-    If you only open one link, make it <b>Venerable OS</b>.
-  </small>
-</p>
+### [gentle-man](https://github.com/Sovereign-Immortal/gentle-man): transformers from scratch in Rust
 
-<br>
+A training, inference, and benchmarking pipeline built on Burn.
 
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <a href="https://github.com/Sovereign-Immortal/venerable-os">
-        <img src="./assets/cards/deploy-venerable.svg" alt="Venerable OS" width="280">
-      </a>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://github.com/Sovereign-Immortal/mausam">
-        <img src="./assets/cards/deploy-mausam.svg" alt="Mausam" width="280">
-      </a>
-    </td>
-    <td align="center" width="33%">
-      <a href="https://github.com/Sovereign-Immortal/pdf_scope">
-        <img src="./assets/cards/deploy-pdf.svg" alt="PDF Scope" width="280">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <a href="https://sovereign-immortal-demon.itch.io/last-stand">
-        <img src="./assets/cards/deploy-laststand.svg" alt="Last Stand" width="280">
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/Sovereign-Immortal/GenLink-Anti-Scam-Bodyguard">
-        <img src="./assets/cards/deploy-genlink.svg" alt="GenLink" width="280">
-      </a>
-    </td>
-    <td align="center">
-      <a href="https://github.com/Sovereign-Immortal/Art-of-noticing">
-        <img src="./assets/cards/deploy-noticing.svg" alt="Art of Noticing" width="280">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="3" align="center">
-      <a href="https://do-you-know-dev-duel.vercel.app/">
-        <img src="./assets/cards/deploy-doyouknow.svg" alt="Do you know?" width="280">
-      </a>
-    </td>
-  </tr>
-</table>
+- A BPE tokenizer with a 3,000-token vocabulary, a 0.66M-parameter encoder, and a 1.07M-parameter causal decoder, trained on Parquet data loaded through Polars.
+- In retrieval mode the encoder finds related context and the decoder continues from it, using temperature, top-k sampling, and repetition penalties.
+- The benchmark reports latency, throughput, memory, and estimated cost. Generating 64 tokens took 320 ms on CPU and 192 ms on CUDA.
+- This is an experiment in building the full pipeline. The encoder's reply-matching head is still near chance, and the repo records that alongside earlier tokenizer and decoding iterations.
 
-<br>
+### Currently studying
 
-<img src="./assets/divider.svg" width="80%" alt="">
+- **Hybrid sequence models:** how Mamba and Gated DeltaNet layers trade exact recall for fixed-size state.
+- **KV-cache compression:** the effect of quantization and eviction on memory use and long-context quality.
 
-<br>
+### Stack
 
-## How I Think
+- **Language:** Rust
+- **Inference and ML:** llama.cpp, GGUF quantization, Burn, CUDA, fastembed
+- **Runtime and storage:** Tokio, Axum, SQLite FTS5, Polars, MCP
+- **Environment:** Linux, Docker
 
-<p>
-  <small>
-    I try not to let my domains fight each other.<br>
-    Clarity, detachment, and strategy work better when they share one aperture.
-  </small>
-</p>
+### Contact
 
-<br>
-
-<a href="https://anuragshre.vercel.app/">
-  <img src="./assets/cards/domains-board.svg" alt="Domains of Cultivation" width="900">
-</a>
-
-<br><br>
-
-### Tools of the Trade
-
-<p>
-  <small>What I already know well, and what I am still learning.</small>
-</p>
-
-<br>
-
-<img src="./assets/cards/grimoire-board.svg" alt="Skill paths" width="920">
-
-<br>
-
-<img src="./assets/divider.svg" width="80%" alt="">
-
-<br>
-
-## What I Read & Play
-
-<p>
-  <small>
-    Books, novels, and games that stayed with me.<br>
-    The gold meters are personal. How deeply something settled in, not a score for anyone else.
-  </small>
-</p>
-
-<br>
-
-### Webnovels
-
-<br>
-
-<img src="./assets/cards/webnovels-board.png" alt="Favorite webnovels" width="900">
-
-<br><br>
-
-### Ancient Texts
-
-<br>
-
-<img src="./assets/cards/ancient-texts-board.png" alt="Ancient texts" width="900">
-
-<br><br>
-
-### Philosophy
-
-<br>
-
-<img src="./assets/cards/philosophy-board.png" alt="Philosophical treatises" width="900">
-
-<br><br>
-
-### Worldly Wisdom
-
-<br>
-
-<img src="./assets/cards/worldly-wisdom-board.png" alt="Non-fiction" width="900">
-
-<br><br>
-
-### Games
-
-<br>
-
-<img src="./assets/cards/realms-board.png" alt="Favorite games" width="900">
-
-<br>
-
-<img src="./assets/divider.svg" width="80%" alt="">
-
-<br>
-
-## On the Path
-
-<p>
-  <small>A public look at commits, streaks, and languages.</small>
-</p>
-
-<br>
-
-<img src="https://github-readme-stats.shion.dev/api?username=sovereign-immortal&hide_border=true&include_all_commits=true&count_private=true&title_color=c9a227&icon_color=e4c56a&text_color=e7e2d6&bg_color=06070a&ring_color=c9a227" alt="GitHub Stats" />
-
-<img src="https://streak-stats.demolab.com/?user=sovereign-immortal&hide_border=true&background=06070a&ring=c9a227&fire=e4c56a&currStreakLabel=c9a227&sideLabels=9a9488&dates=9a9488&currStreakNum=e7e2d6&sideNums=e7e2d6&stroke=c9a22740" alt="Streak Stats" />
-
-<br><br>
-
-<img src="https://github-readme-stats.shion.dev/api/top-langs/?username=sovereign-immortal&hide_border=true&include_all_commits=true&count_private=true&layout=compact&title_color=c9a227&text_color=e7e2d6&bg_color=06070a" alt="Top Languages" />
-
-<br><br>
-
-<img src="./assets/divider.svg" width="50%" alt="">
-
-<br>
-
-<p>
-  <sub>© 2026 Anurag Shre · The Sovereign Library</sub>
-</p>
-
-<p>
-  <sub>
-    <a href="https://github.com/Sovereign-Immortal">github.com/Sovereign-Immortal</a>
-    &nbsp;·&nbsp;
-    <a href="mailto:anuragshre2005@gmail.com">anuragshre2005@gmail.com</a>
-  </sub>
-</p>
-
-</div>
+[Email](mailto:anuragshre2005@gmail.com) · [LinkedIn](https://www.linkedin.com/in/anuragshre/)
